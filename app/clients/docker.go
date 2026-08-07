@@ -1,4 +1,4 @@
-package docker
+package clients
 
 import (
 	"context"
@@ -11,7 +11,7 @@ import (
 
 var httpClient *http.Client
 
-func Connect() {
+func DockerConnect() {
 	httpClient = &http.Client{
 		Transport: &http.Transport{
 			DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
@@ -22,7 +22,7 @@ func Connect() {
 	}
 }
 
-func Do(ctx context.Context, method, path string, body io.Reader) (*http.Response, error) {
+func DockerDo(ctx context.Context, method, path string, body io.Reader) (*http.Response, error) {
 	req, err := http.NewRequestWithContext(ctx, method, "http://docker"+path, body)
 	if err != nil {
 		return nil, err

@@ -14,16 +14,6 @@ const (
 	maxPageSize     = 100
 )
 
-type paginatedResponse struct {
-	Results  []json.RawMessage `json:"results"`
-	Page     int               `json:"page"`
-	PageSize int               `json:"page_size"`
-	Total    int               `json:"total"`
-	Pages    int               `json:"pages"`
-	Next     *string           `json:"next"`
-	Previous *string           `json:"previous"`
-}
-
 func parsePagination(c *gin.Context) (page, pageSize int) {
 	page, err := strconv.Atoi(c.Query("page"))
 	if err != nil || page < 1 {

@@ -5,13 +5,13 @@ import (
 
 	"go-container/app/api"
 	"go-container/app/database"
-	"go-container/app/docker"
+	"go-container/app/clients"
 	"go-container/app/utils"
 )
 
 func main() {
 	database.Connect()
-	docker.Connect()
+	clients.DockerConnect()
 
 	if err := utils.EnsureAdminUser(); err != nil {
 		panic("failed to ensure admin user: " + err.Error())

@@ -9,7 +9,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"go-container/app/auth"
-	"go-container/app/docker"
+	"go-container/app/clients"
 	"go-container/app/models"
 	"go-container/app/utils"
 )
@@ -62,7 +62,7 @@ func dockerProxyParam(method, pathTemplate string) gin.HandlerFunc {
 // if the response body is itself a bare array.
 func dockerListHandler(method, path, unwrapKey string) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		resp, err := docker.Do(c.Request.Context(), method, withQuery(path, c), nil)
+		resp, err := clients.DockerDo(c.Request.Context(), method, withQuery(path, c), nil)
 		if err != nil {
 			c.JSON(http.StatusBadGateway, gin.H{"error": "failed to reach docker daemon"})
 			return
@@ -110,7 +110,7 @@ func withQuery(path string, c *gin.Context) string {
 }
 
 func proxyToDocker(c *gin.Context, method, path string) {
-	resp, err := docker.Do(c.Request.Context(), method, path, c.Request.Body)
+	resp, err := clients.DockerDo(c.Request.Context(), method, path, c.Request.Body)
 	if err != nil {
 		c.JSON(http.StatusBadGateway, gin.H{"error": "failed to reach docker daemon"})
 		return
