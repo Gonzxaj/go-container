@@ -8,12 +8,14 @@ services:
     volumes:
       - .:/app
       - /app/tmp
+      - /var/run/docker.sock:/var/run/docker.sock
     environment:
       - DB_HOST=db
       - DB_PORT=5432
       - DB_USER=postgres
       - DB_PASSWORD=postgres
       - DB_NAME=go_container
+      - DOCKER_SOCKET_PATH=/var/run/docker.sock
     depends_on:
       - db
 

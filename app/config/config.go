@@ -22,3 +22,5 @@ var (
 	DB_PASSWORD = envString("DB_PASSWORD", "postgres")
 	DB_NAME     = envString("DB_NAME", "go_container")
 )
+
+var DOCKER_SOCKET_PATH = envString("DOCKER_SOCKET_PATH", "/var/run/docker.sock")

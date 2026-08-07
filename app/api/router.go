@@ -6,4 +6,5 @@ func RegisterRoutes(router *gin.Engine) {
 	registerHealthRoutes(router)
 	registerAuthRoutes(router)
 	registerUserRoutes(router)
+	registerDockerRoutes(router)
 }
