@@ -3,7 +3,6 @@ package utils
 import (
 	"fmt"
 
-	"go-container/app/auth"
 	"go-container/app/database"
 	"go-container/app/models"
 )
@@ -33,20 +32,7 @@ func EnsureAdminUser() error {
 		return err
 	}
 
-	hashedPassword, err := auth.HashPassword(password)
-	if err != nil {
-		return err
-	}
-
-	admin := models.User{
-		Username: username,
-		Email:    username + "@admin.local",
-		Password: hashedPassword,
-		Role:     models.RoleAdministrator,
-		IsActive: true,
-	}
-
-	if err := database.DB.Create(&admin).Error; err != nil {
+	if _, err := models.CreateUser(database.DB, username, username+"@admin.local", password, models.RoleAdministrator); err != nil {
 		return err
 	}
 

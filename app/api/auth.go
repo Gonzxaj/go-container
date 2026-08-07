@@ -25,7 +25,7 @@ func registerHandler(c *gin.Context) {
 		return
 	}
 
-	user, err := createUser(req.Username, req.Email, req.Password, models.RoleViewer)
+	user, err := models.CreateUser(database.DB, req.Username, req.Email, req.Password, models.RoleViewer)
 	if err != nil {
 		c.JSON(http.StatusConflict, gin.H{"error": "username or email already in use"})
 		return
@@ -48,12 +48,12 @@ func loginHandler(c *gin.Context) {
 	}
 
 	var user models.User
-	err := database.DB.Where("username = ?", req.Username).First(&user).Error
+	err := database.DB.Where("username = ? OR email = ?", req.Username, req.Email).First(&user).Error
 	if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to query user"})
 		return
 	}
-	if errors.Is(err, gorm.ErrRecordNotFound) || !auth.CheckPassword(user.Password, req.Password) {
+	if errors.Is(err, gorm.ErrRecordNotFound) || !user.CheckPassword(req.Password) {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid credentials"})
 		return
 	}
@@ -69,24 +69,4 @@ func loginHandler(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, utils.AuthResponse{Token: token, User: user})
-}
-
-func createUser(username, email, password string, role models.Role) (models.User, error) {
-	hashedPassword, err := auth.HashPassword(password)
-	if err != nil {
-		return models.User{}, err
-	}
-
-	user := models.User{
-		Username: username,
-		Email:    email,
-		Password: hashedPassword,
-		Role:     role,
-	}
-
-	if err := database.DB.Create(&user).Error; err != nil {
-		return models.User{}, err
-	}
-
-	return user, nil
 }

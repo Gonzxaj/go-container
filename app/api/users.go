@@ -32,7 +32,7 @@ func createUserHandler(c *gin.Context) {
 		return
 	}
 
-	user, err := createUser(req.Username, req.Email, req.Password, req.Role)
+	user, err := models.CreateUser(database.DB, req.Username, req.Email, req.Password, req.Role)
 	if err != nil {
 		c.JSON(http.StatusConflict, gin.H{"error": "username or email already in use"})
 		return
