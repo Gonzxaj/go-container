@@ -12,6 +12,7 @@ import (
 	"go-container/app/clients"
 	"go-container/app/models"
 	"go-container/app/utils"
+	"go-container/app/ws"
 )
 
 func registerDockerRoutes(router *gin.Engine) {
@@ -20,6 +21,7 @@ func registerDockerRoutes(router *gin.Engine) {
 	group.GET("/containers", dockerListHandler(http.MethodGet, "/containers/json?all=true", ""))
 	group.GET("/containers/:id", dockerProxyParam(http.MethodGet, "/containers/%s/json"))
 	group.GET("/containers/:id/stats", dockerProxyParam(http.MethodGet, "/containers/%s/stats?stream=false"))
+	group.GET("/containers/:id/shell", ws.DockerShellHandler)
 	group.POST("/containers", dockerProxy(http.MethodPost, "/containers/create"))
 	group.POST("/containers/:id/start", dockerProxyParam(http.MethodPost, "/containers/%s/start"))
 	group.POST("/containers/:id/stop", dockerProxyParam(http.MethodPost, "/containers/%s/stop"))
@@ -39,6 +41,8 @@ func registerDockerRoutes(router *gin.Engine) {
 	group.GET("/volumes/:id", dockerProxyParam(http.MethodGet, "/volumes/%s"))
 	group.POST("/volumes", dockerProxy(http.MethodPost, "/volumes/create"))
 	group.DELETE("/volumes/:id", dockerProxyParam(http.MethodDelete, "/volumes/%s"))
+
+	group.POST("/exec/:execId/resize", ws.DockerExecResizeHandler)
 }
 
 // dockerProxy forwards the request as-is to the given Docker API path.

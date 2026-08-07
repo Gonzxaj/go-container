@@ -22,3 +22,10 @@ type CreateUserRequest struct {
 	Password string      `json:"password" binding:"required,min=8"`
 	Role     models.Role `json:"role" binding:"required"`
 }
+
+type UpdateUserRequest struct {
+	Username string      `json:"username" binding:"omitempty"`
+	Email    string      `json:"email" binding:"omitempty,email"`
+	Password string      `json:"password" binding:"omitempty,min=8"`
+	Role     models.Role `json:"role" binding:"omitempty"`
+}

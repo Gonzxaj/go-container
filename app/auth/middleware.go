@@ -13,11 +13,17 @@ import (
 )
 
 func RequireAuth(c *gin.Context) {
-	header := c.GetHeader("Authorization")
-	tokenString := strings.TrimPrefix(header, "Bearer ")
-	if tokenString == header {
-		c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "missing bearer token"})
-		return
+	// Browsers' native WebSocket API can't set the Authorization header, so
+	// the token is also accepted as a query param for those routes.
+	tokenString := c.Query("token")
+	if tokenString == "" {
+		header := c.GetHeader("Authorization")
+		trimmed := strings.TrimPrefix(header, "Bearer ")
+		if trimmed == header {
+			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "missing bearer token"})
+			return
+		}
+		tokenString = trimmed
 	}
 
 	claims := &Claims{}
@@ -39,6 +45,20 @@ func RequireAuth(c *gin.Context) {
 	c.Set("role", user.Role)
 	c.Set("user_id", user.ID)
 	c.Next()
+}
+
+// CurrentUserID returns the ID of the authenticated user set by RequireAuth.
+func CurrentUserID(c *gin.Context) uint {
+	id, _ := c.Get("user_id")
+	uid, _ := id.(uint)
+	return uid
+}
+
+// CurrentRole returns the role of the authenticated user set by RequireAuth.
+func CurrentRole(c *gin.Context) models.Role {
+	role, _ := c.Get("role")
+	r, _ := role.(models.Role)
+	return r
 }
 
 func RequireRole(roles ...models.Role) gin.HandlerFunc {
