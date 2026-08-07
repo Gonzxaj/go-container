@@ -11,5 +11,5 @@ func registerHealthRoutes(router *gin.Engine) {
 }
 
 func healthHandler(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"status": "ok"})
+	c.JSON(http.StatusNoContent, gin.H{})
 }
