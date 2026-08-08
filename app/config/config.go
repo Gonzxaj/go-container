@@ -24,3 +24,5 @@ var (
 )
 
 var DOCKER_SOCKET_PATH = envString("DOCKER_SOCKET_PATH", "/var/run/docker.sock")
+
+var CORS_ALLOWED_ORIGIN = envString("CORS_ALLOWED_ORIGIN", "http://localhost:5173")
