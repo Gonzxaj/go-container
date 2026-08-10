@@ -7,9 +7,9 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/golang-jwt/jwt/v5"
 
-	"go-container/app/config"
-	"go-container/app/database"
-	"go-container/app/models"
+	"go-container/config"
+	"go-container/database"
+	"go-container/models"
 )
 
 func RequireAuth(c *gin.Context) {

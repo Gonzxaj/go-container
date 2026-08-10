@@ -1,0 +1,84 @@
+<script setup>
+import { onMounted, ref } from 'vue'
+
+import { deleteImage, listImages } from '../api/docker'
+import { apiErrorMessage } from '../api/client'
+import { formatBytes } from '../utils/format'
+import AppIcon from '../components/AppIcon.vue'
+
+const images = ref([])
+const page = ref(1)
+const pages = ref(1)
+const total = ref(0)
+const error = ref('')
+
+async function fetchImages(targetPage = page.value) {
+  error.value = ''
+  try {
+    const data = await listImages(targetPage)
+    images.value = data.results
+    page.value = data.page
+    pages.value = data.pages
+    total.value = data.total
+  } catch (err) {
+    error.value = apiErrorMessage(err)
+  }
+}
+
+async function handleDelete(image) {
+  if (!confirm(`Delete image ${image.RepoTags?.[0] ?? image.Id}?`)) return
+  try {
+    await deleteImage(image.Id)
+    await fetchImages()
+  } catch (err) {
+    error.value = apiErrorMessage(err)
+  }
+}
+
+onMounted(fetchImages)
+</script>
+
+<template>
+  <div class="page">
+    <div class="page-header">
+      <div>
+        <span class="eyebrow">Docker</span>
+        <h1>Images</h1>
+      </div>
+    </div>
+
+    <p v-if="error" role="alert" class="alert alert-error">{{ error }}</p>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Repo tags</th>
+            <th>Size</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="img in images" :key="img.Id">
+            <td><code>{{ img.RepoTags?.join(', ') || img.Id.slice(0, 19) }}</code></td>
+            <td>{{ formatBytes(img.Size) }}</td>
+            <td>
+              <button type="button" class="icon-btn danger icon-btn-sm" title="Delete" @click="handleDelete(img)">
+                <AppIcon name="trash" :size="14" />
+              </button>
+            </td>
+          </tr>
+          <tr v-if="!images.length">
+            <td colspan="3" class="table-empty">No images found.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="pagination">
+      <button type="button" class="btn btn-secondary btn-sm" :disabled="page <= 1" @click="fetchImages(page - 1)">Previous</button>
+      <span>Page {{ page }} / {{ pages }} · {{ total }} images</span>
+      <button type="button" class="btn btn-secondary btn-sm" :disabled="page >= pages" @click="fetchImages(page + 1)">Next</button>
+    </div>
+  </div>
+</template>

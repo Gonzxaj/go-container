@@ -5,7 +5,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"go-container/app/config"
+	"go-container/config"
 )
 
 func corsMiddleware() gin.HandlerFunc {

@@ -16,7 +16,7 @@ WORKDIR /app
 COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
-RUN CGO_ENABLED=0 go build -o go-container ./app
+RUN CGO_ENABLED=0 go build -o go-container .
 
 # ---- runtime stage: just the binary + assets, no Go toolchain ----
 FROM alpine:3.24

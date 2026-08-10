@@ -1,12 +1,12 @@
 services:
   app:
     build:
-      context: .
+      context: ./app
       target: dev
     ports:
       - "9000:9000"
     volumes:
-      - .:/app
+      - ./app:/app
       - /app/tmp
       - /var/run/docker.sock:/var/run/docker.sock
     environment:
@@ -16,6 +16,7 @@ services:
       - DB_PASSWORD=postgres
       - DB_NAME=go_container
       - DOCKER_SOCKET_PATH=/var/run/docker.sock
+      - CORS_ALLOWED_ORIGIN=http://localhost:5173
     depends_on:
       - db
 
@@ -29,6 +30,16 @@ services:
       - "5433:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
+
+  front:
+    build:
+      context: ./front
+      target: dev
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./front:/app
+      - /app/node_modules
 
 volumes:
   pgdata:

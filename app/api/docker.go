@@ -1,6 +1,7 @@
 package api
 
 import (
+	"bytes"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -8,11 +9,11 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"go-container/app/auth"
-	"go-container/app/clients"
-	"go-container/app/models"
-	"go-container/app/utils"
-	"go-container/app/ws"
+	"go-container/auth"
+	"go-container/clients"
+	"go-container/models"
+	"go-container/utils"
+	"go-container/ws"
 )
 
 func registerDockerRoutes(router *gin.Engine) {
@@ -22,9 +23,12 @@ func registerDockerRoutes(router *gin.Engine) {
 	group.GET("/containers/:id", dockerProxyParam(http.MethodGet, "/containers/%s/json"))
 	group.GET("/containers/:id/stats", dockerProxyParam(http.MethodGet, "/containers/%s/stats?stream=false"))
 	group.GET("/containers/:id/shell", ws.DockerShellHandler)
+	group.GET("/containers/:id/logs", dockerLogsHandler)
+	group.GET("/containers/:id/logs/live", ws.DockerLogsHandler)
 	group.POST("/containers", dockerProxy(http.MethodPost, "/containers/create"))
 	group.POST("/containers/:id/start", dockerProxyParam(http.MethodPost, "/containers/%s/start"))
 	group.POST("/containers/:id/stop", dockerProxyParam(http.MethodPost, "/containers/%s/stop"))
+	group.POST("/containers/:id/restart", dockerProxyParam(http.MethodPost, "/containers/%s/restart"))
 	group.POST("/containers/:id/update", dockerProxyParam(http.MethodPost, "/containers/%s/update"))
 	group.DELETE("/containers/:id", dockerProxyParam(http.MethodDelete, "/containers/%s"))
 
@@ -99,6 +103,49 @@ func dockerListHandler(method, path, unwrapKey string) gin.HandlerFunc {
 
 		utils.Paginate(c, items)
 	}
+}
+
+// dockerLogsHandler returns a container's last N log lines — the standard way
+// to see what a crashed container wrote before it died, since Docker keeps
+// stdout/stderr on disk even after the container stops.
+func dockerLogsHandler(c *gin.Context) {
+	containerID := c.Param("id")
+
+	tty, err := clients.DockerContainerIsTty(c.Request.Context(), containerID)
+	if err != nil {
+		c.JSON(http.StatusBadGateway, gin.H{"error": "failed to reach docker daemon"})
+		return
+	}
+
+	tail := c.DefaultQuery("tail", "100")
+	timestamps := c.DefaultQuery("timestamps", "false")
+	path := "/containers/" + containerID + "/logs?follow=false&stdout=true&stderr=true&tail=" + tail + "&timestamps=" + timestamps
+
+	resp, err := clients.DockerDo(c.Request.Context(), http.MethodGet, path, nil)
+	if err != nil {
+		c.JSON(http.StatusBadGateway, gin.H{"error": "failed to reach docker daemon"})
+		return
+	}
+	defer resp.Body.Close()
+
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		c.JSON(http.StatusBadGateway, gin.H{"error": "failed to read docker response"})
+		return
+	}
+	if resp.StatusCode != http.StatusOK {
+		c.Data(resp.StatusCode, resp.Header.Get("Content-Type"), body)
+		return
+	}
+
+	if !tty {
+		if body, err = clients.DemuxLogs(bytes.NewReader(body)); err != nil {
+			c.JSON(http.StatusBadGateway, gin.H{"error": "failed to parse docker logs"})
+			return
+		}
+	}
+
+	c.Data(http.StatusOK, "text/plain; charset=utf-8", body)
 }
 
 func withQuery(path string, c *gin.Context) string {

@@ -2,14 +2,17 @@ package ws
 
 import (
 	"bytes"
+	"context"
+	"encoding/binary"
 	"encoding/json"
+	"io"
 	"log"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
 	"github.com/gorilla/websocket"
 
-	"go-container/app/clients"
+	"go-container/clients"
 )
 
 var shellUpgrader = websocket.Upgrader{
@@ -105,6 +108,81 @@ func DockerShellHandler(c *gin.Context) {
 	}()
 
 	<-done
+}
+
+// DockerLogsHandler streams a container's logs live over a WebSocket, demultiplexing
+// Docker's stdout/stderr framing when the container's Tty is disabled.
+func DockerLogsHandler(c *gin.Context) {
+	containerID := c.Param("id")
+
+	tty, err := clients.DockerContainerIsTty(c.Request.Context(), containerID)
+	if err != nil {
+		log.Printf("logs[%s]: docker daemon unreachable: %v", containerID, err)
+		c.JSON(http.StatusBadGateway, gin.H{"error": "failed to reach docker daemon"})
+		return
+	}
+
+	tail := c.DefaultQuery("tail", "100")
+	path := "/containers/" + containerID + "/logs?follow=true&stdout=true&stderr=true&tail=" + tail
+
+	ctx, cancel := context.WithCancel(c.Request.Context())
+	defer cancel()
+
+	resp, err := clients.DockerDo(ctx, http.MethodGet, path, nil)
+	if err != nil {
+		log.Printf("logs[%s]: docker daemon unreachable: %v", containerID, err)
+		c.JSON(http.StatusBadGateway, gin.H{"error": "failed to reach docker daemon"})
+		return
+	}
+	defer resp.Body.Close()
+
+	ws, err := shellUpgrader.Upgrade(c.Writer, c.Request, nil)
+	if err != nil {
+		log.Printf("logs[%s]: websocket upgrade failed: %v", containerID, err)
+		return
+	}
+	defer ws.Close()
+
+	// Logs are read-only, so the only thing expected from the client is a
+	// close frame; reading it lets us detect disconnects and cancel the
+	// underlying Docker request instead of leaking the goroutine.
+	go func() {
+		defer cancel()
+		for {
+			if _, _, err := ws.ReadMessage(); err != nil {
+				return
+			}
+		}
+	}()
+
+	if tty {
+		buf := make([]byte, 4096)
+		for {
+			n, err := resp.Body.Read(buf)
+			if n > 0 {
+				if writeErr := ws.WriteMessage(websocket.TextMessage, buf[:n]); writeErr != nil {
+					return
+				}
+			}
+			if err != nil {
+				return
+			}
+		}
+	}
+
+	header := make([]byte, 8)
+	for {
+		if _, err := io.ReadFull(resp.Body, header); err != nil {
+			return
+		}
+		frame := make([]byte, binary.BigEndian.Uint32(header[4:8]))
+		if _, err := io.ReadFull(resp.Body, frame); err != nil {
+			return
+		}
+		if err := ws.WriteMessage(websocket.TextMessage, frame); err != nil {
+			return
+		}
+	}
 }
 
 // DockerExecResizeHandler resizes the tty of an active exec session via h/w query params.

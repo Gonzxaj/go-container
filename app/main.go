@@ -3,10 +3,10 @@ package main
 import (
 	"github.com/gin-gonic/gin"
 
-	"go-container/app/api"
-	"go-container/app/database"
-	"go-container/app/clients"
-	"go-container/app/utils"
+	"go-container/api"
+	"go-container/database"
+	"go-container/clients"
+	"go-container/utils"
 )
 
 func main() {

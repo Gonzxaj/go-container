@@ -7,10 +7,10 @@ import (
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 
-	"go-container/app/auth"
-	"go-container/app/database"
-	"go-container/app/models"
-	"go-container/app/utils"
+	"go-container/auth"
+	"go-container/database"
+	"go-container/models"
+	"go-container/utils"
 )
 
 func registerAuthRoutes(router *gin.Engine) {

@@ -1,7 +1,7 @@
 package utils
 
 import (
-	"go-container/app/models"
+	"go-container/models"
 )
 
 type RegisterRequest struct {

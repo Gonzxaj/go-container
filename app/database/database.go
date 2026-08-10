@@ -6,8 +6,8 @@ import (
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 
-	"go-container/app/config"
-	"go-container/app/models"
+	"go-container/config"
+	"go-container/models"
 )
 
 var DB *gorm.DB

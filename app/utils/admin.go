@@ -3,8 +3,8 @@ package utils
 import (
 	"fmt"
 
-	"go-container/app/database"
-	"go-container/app/models"
+	"go-container/database"
+	"go-container/models"
 )
 
 const (

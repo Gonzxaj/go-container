@@ -5,8 +5,8 @@ import (
 
 	"github.com/golang-jwt/jwt/v5"
 
-	"go-container/app/config"
-	"go-container/app/models"
+	"go-container/config"
+	"go-container/models"
 )
 
 var jwtSecret = []byte(config.SECRET_KEY)

@@ -2,14 +2,17 @@ package clients
 
 import (
 	"bufio"
+	"bytes"
 	"context"
+	"encoding/binary"
+	"encoding/json"
 	"io"
 	"net"
 	"net/http"
 	"net/http/httputil"
 	"strings"
 
-	"go-container/app/config"
+	"go-container/config"
 )
 
 var httpClient *http.Client
@@ -62,4 +65,43 @@ func DockerExecAttach(ctx context.Context, execID string) (net.Conn, *bufio.Read
 
 	hijacked, reader := clientConn.Hijack()
 	return hijacked, reader, nil
+}
+
+// DockerContainerIsTty reports whether a container was created with Tty
+// enabled, which determines whether its logs stream is raw or multiplexed.
+func DockerContainerIsTty(ctx context.Context, containerID string) (bool, error) {
+	resp, err := DockerDo(ctx, http.MethodGet, "/containers/"+containerID+"/json", nil)
+	if err != nil {
+		return false, err
+	}
+	defer resp.Body.Close()
+
+	var info struct {
+		Config struct {
+			Tty bool `json:"Tty"`
+		} `json:"Config"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&info); err != nil {
+		return false, err
+	}
+	return info.Config.Tty, nil
+}
+
+// DemuxLogs strips Docker's stdout/stderr multiplexing frames (used when a
+// container's Tty is disabled) and returns the concatenated log text.
+func DemuxLogs(r io.Reader) ([]byte, error) {
+	var out bytes.Buffer
+	header := make([]byte, 8)
+	for {
+		if _, err := io.ReadFull(r, header); err != nil {
+			if err == io.EOF {
+				return out.Bytes(), nil
+			}
+			return nil, err
+		}
+		size := binary.BigEndian.Uint32(header[4:8])
+		if _, err := io.CopyN(&out, r, int64(size)); err != nil {
+			return nil, err
+		}
+	}
 }
