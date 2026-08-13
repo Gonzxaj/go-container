@@ -144,5 +144,10 @@ defineProps({
     <template v-else-if="name === 'menu'">
       <path d="M4 6h16M4 12h16M4 18h16" />
     </template>
+
+    <template v-else-if="name === 'book'">
+      <path d="M4 5.5C4 4.7 4.7 4 5.5 4H12v16H5.5A1.5 1.5 0 014 18.5v-13z" />
+      <path d="M20 5.5c0-.8-.7-1.5-1.5-1.5H12v16h6.5a1.5 1.5 0 001.5-1.5v-13z" />
+    </template>
   </svg>
 </template>

@@ -87,6 +87,10 @@ function handleLogout() {
           <span v-if="showLabels">Volumes</span>
         </RouterLink>
       </template>
+      <RouterLink to="/about" :title="collapsed ? 'About' : undefined">
+        <AppIcon name="book" />
+        <span v-if="showLabels">About</span>
+      </RouterLink>
     </nav>
 
     <div class="sidebar-spacer" />

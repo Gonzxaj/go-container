@@ -9,6 +9,7 @@ import ContainerDetailView from '../views/ContainerDetailView.vue'
 import ImagesView from '../views/ImagesView.vue'
 import NetworksView from '../views/NetworksView.vue'
 import VolumesView from '../views/VolumesView.vue'
+import AboutView from '../views/AboutView.vue'
 import NotFoundView from '../views/NotFoundView.vue'
 
 const routes = [
@@ -25,6 +26,7 @@ const routes = [
   { path: '/images', name: 'images', component: ImagesView, meta: { adminOnly: true } },
   { path: '/networks', name: 'networks', component: NetworksView, meta: { adminOnly: true } },
   { path: '/volumes', name: 'volumes', component: VolumesView, meta: { adminOnly: true } },
+  { path: '/about', name: 'about', component: AboutView },
   { path: '/:pathMatch(.*)*', name: 'not-found', component: NotFoundView },
 ]
 
