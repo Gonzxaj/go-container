@@ -112,5 +112,37 @@ defineProps({
       <path d="M7 10l3 2.5L7 15" />
       <path d="M12 15h5" />
     </template>
+
+    <template v-else-if="name === 'chevron-down'">
+      <path d="M6 9l6 6 6-6" />
+    </template>
+
+    <template v-else-if="name === 'alert-triangle'">
+      <path d="M12 3.5l9 16h-18z" />
+      <path d="M12 10v4" />
+      <path d="M12 17.2v.1" />
+    </template>
+
+    <template v-else-if="name === 'check-circle'">
+      <circle cx="12" cy="12" r="9" />
+      <path d="M8 12.5l3 3 5-6" />
+    </template>
+
+    <template v-else-if="name === 'sun'">
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 3v2.2M12 18.8V21M4.4 4.4l1.55 1.55M18.05 18.05l1.55 1.55M3 12h2.2M18.8 12H21M4.4 19.6l1.55-1.55M18.05 5.95l1.55-1.55" />
+    </template>
+
+    <template v-else-if="name === 'moon'">
+      <path d="M20 14.5A8.5 8.5 0 119.5 4a6.8 6.8 0 1010.5 10.5z" />
+    </template>
+
+    <template v-else-if="name === 'plus'">
+      <path d="M12 5v14M5 12h14" />
+    </template>
+
+    <template v-else-if="name === 'menu'">
+      <path d="M4 6h16M4 12h16M4 18h16" />
+    </template>
   </svg>
 </template>

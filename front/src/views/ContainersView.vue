@@ -9,19 +9,24 @@ import {
   stopContainer,
 } from '../api/docker'
 import { apiErrorMessage } from '../api/client'
+import { confirmAction } from '../composables/useConfirm'
 import { stateBadgeClass } from '../utils/badge'
 import AppIcon from '../components/AppIcon.vue'
+import AppSelect from '../components/AppSelect.vue'
+
+const PAGE_SIZES = ['10', '20', '50']
 
 const containers = ref([])
 const page = ref(1)
 const pages = ref(1)
 const total = ref(0)
+const pageSize = ref(10)
 const error = ref('')
 
 async function fetchContainers(targetPage = page.value) {
   error.value = ''
   try {
-    const data = await listContainers(targetPage)
+    const data = await listContainers(targetPage, pageSize.value)
     containers.value = data.results
     page.value = data.page
     pages.value = data.pages
@@ -29,6 +34,11 @@ async function fetchContainers(targetPage = page.value) {
   } catch (err) {
     error.value = apiErrorMessage(err)
   }
+}
+
+function handlePageSizeChange(value) {
+  pageSize.value = Number(value)
+  fetchContainers(1)
 }
 
 async function handleStart(container) {
@@ -59,7 +69,13 @@ async function handleRestart(container) {
 }
 
 async function handleDelete(container) {
-  if (!confirm(`Delete container ${container.Names?.[0] ?? container.Id}?`)) return
+  const name = container.Names?.[0]?.replace(/^\//, '') ?? container.Id
+  const ok = await confirmAction({
+    title: 'Delete container',
+    message: `This will permanently remove "${name}". This action cannot be undone.`,
+    confirmLabel: 'Delete',
+  })
+  if (!ok) return
   try {
     await deleteContainer(container.Id)
     await fetchContainers()
@@ -103,15 +119,23 @@ onMounted(fetchContainers)
             <td>{{ c.Status }}</td>
             <td>
               <div class="btn-row">
-                <button type="button" class="icon-btn primary icon-btn-sm" title="Start" @click="handleStart(c)">
+                <button
+                  v-if="c.State !== 'running'"
+                  type="button"
+                  class="icon-btn primary icon-btn-sm"
+                  title="Start"
+                  @click="handleStart(c)"
+                >
                   <AppIcon name="play" :size="14" />
                 </button>
-                <button type="button" class="icon-btn icon-btn-sm" title="Stop" @click="handleStop(c)">
-                  <AppIcon name="square" :size="14" />
-                </button>
-                <button type="button" class="icon-btn icon-btn-sm" title="Restart" @click="handleRestart(c)">
-                  <AppIcon name="restart" :size="14" />
-                </button>
+                <template v-else>
+                  <button type="button" class="icon-btn icon-btn-sm" title="Stop" @click="handleStop(c)">
+                    <AppIcon name="square" :size="14" />
+                  </button>
+                  <button type="button" class="icon-btn icon-btn-sm" title="Restart" @click="handleRestart(c)">
+                    <AppIcon name="restart" :size="14" />
+                  </button>
+                </template>
                 <button type="button" class="icon-btn danger icon-btn-sm" title="Delete" @click="handleDelete(c)">
                   <AppIcon name="trash" :size="14" />
                 </button>
@@ -126,9 +150,15 @@ onMounted(fetchContainers)
     </div>
 
     <div class="pagination">
-      <button type="button" class="btn btn-secondary btn-sm" :disabled="page <= 1" @click="fetchContainers(page - 1)">Previous</button>
-      <span>Page {{ page }} / {{ pages }} · {{ total }} containers</span>
-      <button type="button" class="btn btn-secondary btn-sm" :disabled="page >= pages" @click="fetchContainers(page + 1)">Next</button>
+      <div class="page-size-control">
+        <span>Rows per page</span>
+        <AppSelect :model-value="String(pageSize)" :options="PAGE_SIZES" @update:model-value="handlePageSizeChange" />
+      </div>
+      <div class="pagination-nav">
+        <button type="button" class="btn btn-secondary btn-sm" :disabled="page <= 1" @click="fetchContainers(page - 1)">Previous</button>
+        <span>Page {{ page }} / {{ pages }} · {{ total }} containers</span>
+        <button type="button" class="btn btn-secondary btn-sm" :disabled="page >= pages" @click="fetchContainers(page + 1)">Next</button>
+      </div>
     </div>
   </div>
 </template>

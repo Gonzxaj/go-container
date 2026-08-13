@@ -1,5 +1,6 @@
 <script setup>
 import AppNav from './components/AppNav.vue'
+import ConfirmDialog from './components/ConfirmDialog.vue'
 </script>
 
 <template>
@@ -7,6 +8,7 @@ import AppNav from './components/AppNav.vue'
   <main class="app-main">
     <RouterView />
   </main>
+  <ConfirmDialog />
 </template>
 
 <style scoped>

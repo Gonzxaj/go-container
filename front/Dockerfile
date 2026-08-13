@@ -6,7 +6,7 @@ COPY package.json package-lock.json* ./
 RUN npm install
 
 EXPOSE 5173
-CMD ["npm", "run", "dev", "--", "--host"]
+CMD ["sh", "-c", "npm install && npm run dev -- --host"]
 
 # ---- build stage: compile static assets ----
 FROM node:22-alpine AS build

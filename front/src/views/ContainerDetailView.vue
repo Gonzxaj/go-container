@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { Disclosure, DisclosureButton, DisclosurePanel, Tab, TabGroup, TabList, TabPanel, TabPanels } from '@headlessui/vue'
 
 import {
   containerStats,
@@ -11,6 +12,7 @@ import {
   stopContainer,
 } from '../api/docker'
 import { apiErrorMessage } from '../api/client'
+import { confirmAction } from '../composables/useConfirm'
 import { stateBadgeClass } from '../utils/badge'
 import { formatBytes, formatPercent } from '../utils/format'
 import AppIcon from '../components/AppIcon.vue'
@@ -29,7 +31,6 @@ const statsError = ref('')
 const error = ref('')
 const shellCmd = ref('/bin/sh')
 const shellOpen = ref(false)
-const activeTab = ref('stats')
 
 let statsTimer = null
 
@@ -77,7 +78,12 @@ async function handleRestart() {
 }
 
 async function handleDelete() {
-  if (!confirm('Delete this container?')) return
+  const ok = await confirmAction({
+    title: 'Delete container',
+    message: 'This will permanently remove this container. This action cannot be undone.',
+    confirmLabel: 'Delete',
+  })
+  if (!ok) return
   await deleteContainer(containerId)
   router.push({ name: 'containers' })
 }
@@ -173,15 +179,17 @@ onBeforeUnmount(stopStatsPolling)
         <code>{{ inspectData.Config?.Image }}</code>
       </div>
       <div class="btn-row">
-        <button type="button" class="icon-btn primary" title="Start" @click="handleStart">
+        <button v-if="!isRunning" type="button" class="icon-btn primary" title="Start" @click="handleStart">
           <AppIcon name="play" :size="16" />
         </button>
-        <button type="button" class="icon-btn" title="Stop" @click="handleStop">
-          <AppIcon name="square" :size="16" />
-        </button>
-        <button type="button" class="icon-btn" title="Restart" @click="handleRestart">
-          <AppIcon name="restart" :size="16" />
-        </button>
+        <template v-else>
+          <button type="button" class="icon-btn" title="Stop" @click="handleStop">
+            <AppIcon name="square" :size="16" />
+          </button>
+          <button type="button" class="icon-btn" title="Restart" @click="handleRestart">
+            <AppIcon name="restart" :size="16" />
+          </button>
+        </template>
         <button type="button" class="icon-btn danger" title="Delete" @click="handleDelete">
           <AppIcon name="trash" :size="16" />
         </button>
@@ -208,56 +216,66 @@ onBeforeUnmount(stopStatsPolling)
     </section>
 
     <section class="card section-gap">
-      <div class="tabs">
-        <button type="button" class="tab" :class="{ active: activeTab === 'stats' }" @click="activeTab = 'stats'">Stats</button>
-        <button type="button" class="tab" :class="{ active: activeTab === 'logs' }" @click="activeTab = 'logs'">Logs</button>
-      </div>
+      <TabGroup>
+        <TabList class="tab-list">
+          <Tab v-slot="{ selected }" as="template">
+            <button type="button" class="tab-trigger" :class="{ 'is-selected': selected }">Stats</button>
+          </Tab>
+          <Tab v-slot="{ selected }" as="template">
+            <button type="button" class="tab-trigger" :class="{ 'is-selected': selected }">Logs</button>
+          </Tab>
+        </TabList>
 
-      <template v-if="activeTab === 'stats'">
-        <div class="btn-row" style="justify-content: flex-end; margin-bottom: 16px">
-          <span class="live-indicator" :class="{ live: isRunning && !statsError }">
-            {{ isRunning && !statsError ? 'Live' : 'Idle' }}
-          </span>
-        </div>
+        <TabPanels>
+          <TabPanel>
+            <div class="btn-row" style="justify-content: flex-end; margin-bottom: 16px">
+              <span class="live-indicator" :class="{ live: isRunning && !statsError }">
+                {{ isRunning && !statsError ? 'Live' : 'Idle' }}
+              </span>
+            </div>
 
-        <p v-if="!isRunning" class="table-empty" style="padding: 8px 0">
-          Container is not running. Start it to see live resource usage.
-        </p>
-        <p v-else-if="statsError" class="table-empty" style="padding: 8px 0">
-          {{ statsError }}
-        </p>
-        <div v-else-if="statsRaw" class="stat-grid">
-          <div class="stat-tile">
-            <span class="stat-label">CPU</span>
-            <span class="stat-value">{{ formatPercent(cpuPercent) }}</span>
-            <div class="stat-bar"><div :class="barClass(cpuPercent)" :style="{ width: `${Math.min(cpuPercent ?? 0, 100)}%` }" /></div>
-          </div>
-          <div class="stat-tile">
-            <span class="stat-label">Memory</span>
-            <span class="stat-value">{{ formatPercent(memPercent) }}</span>
-            <span class="stat-sub">{{ formatBytes(memUsedBytes) }} / {{ formatBytes(memLimitBytes) }}</span>
-            <div class="stat-bar"><div :class="barClass(memPercent)" :style="{ width: `${Math.min(memPercent ?? 0, 100)}%` }" /></div>
-          </div>
-          <div class="stat-tile">
-            <span class="stat-label">Network RX / TX</span>
-            <span class="stat-value" style="font-size: 15px">
-              {{ formatBytes(networkTotals?.rx) }} &darr; / {{ formatBytes(networkTotals?.tx) }} &uarr;
-            </span>
-          </div>
-          <div class="stat-tile">
-            <span class="stat-label">Block I/O read / write</span>
-            <span class="stat-value" style="font-size: 15px">
-              {{ formatBytes(blockTotals?.read) }} / {{ formatBytes(blockTotals?.write) }}
-            </span>
-          </div>
-          <div class="stat-tile">
-            <span class="stat-label">PIDs</span>
-            <span class="stat-value">{{ pidsCurrent ?? '—' }}</span>
-          </div>
-        </div>
-      </template>
+            <p v-if="!isRunning" class="table-empty" style="padding: 8px 0">
+              Container is not running. Start it to see live resource usage.
+            </p>
+            <p v-else-if="statsError" class="table-empty" style="padding: 8px 0">
+              {{ statsError }}
+            </p>
+            <div v-else-if="statsRaw" class="stat-grid">
+              <div class="stat-tile">
+                <span class="stat-label">CPU</span>
+                <span class="stat-value">{{ formatPercent(cpuPercent) }}</span>
+                <div class="stat-bar"><div :class="barClass(cpuPercent)" :style="{ width: `${Math.min(cpuPercent ?? 0, 100)}%` }" /></div>
+              </div>
+              <div class="stat-tile">
+                <span class="stat-label">Memory</span>
+                <span class="stat-value">{{ formatPercent(memPercent) }}</span>
+                <span class="stat-sub">{{ formatBytes(memUsedBytes) }} / {{ formatBytes(memLimitBytes) }}</span>
+                <div class="stat-bar"><div :class="barClass(memPercent)" :style="{ width: `${Math.min(memPercent ?? 0, 100)}%` }" /></div>
+              </div>
+              <div class="stat-tile">
+                <span class="stat-label">Network RX / TX</span>
+                <span class="stat-value" style="font-size: 15px">
+                  {{ formatBytes(networkTotals?.rx) }} &darr; / {{ formatBytes(networkTotals?.tx) }} &uarr;
+                </span>
+              </div>
+              <div class="stat-tile">
+                <span class="stat-label">Block I/O read / write</span>
+                <span class="stat-value" style="font-size: 15px">
+                  {{ formatBytes(blockTotals?.read) }} / {{ formatBytes(blockTotals?.write) }}
+                </span>
+              </div>
+              <div class="stat-tile">
+                <span class="stat-label">PIDs</span>
+                <span class="stat-value">{{ pidsCurrent ?? '—' }}</span>
+              </div>
+            </div>
+          </TabPanel>
 
-      <LogsViewer v-else :container-id="containerId" />
+          <TabPanel>
+            <LogsViewer :container-id="containerId" />
+          </TabPanel>
+        </TabPanels>
+      </TabGroup>
     </section>
 
     <section class="card section-gap">
@@ -275,10 +293,15 @@ onBeforeUnmount(stopStatsPolling)
       <ShellTerminal v-else :container-id="containerId" :cmd="shellCmd" @closed="shellOpen = false" />
     </section>
 
-    <details>
-      <summary>Full inspect</summary>
-      <pre>{{ JSON.stringify(inspectData, null, 2) }}</pre>
-    </details>
+    <Disclosure v-slot="{ open }" as="div" class="disclosure-card">
+      <DisclosureButton class="disclosure-button" :class="{ 'is-open': open }">
+        Full inspect
+        <AppIcon name="chevron-down" :size="15" />
+      </DisclosureButton>
+      <DisclosurePanel class="disclosure-panel">
+        <pre>{{ JSON.stringify(inspectData, null, 2) }}</pre>
+      </DisclosurePanel>
+    </Disclosure>
   </div>
 </template>
 

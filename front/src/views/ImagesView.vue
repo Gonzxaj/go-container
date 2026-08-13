@@ -3,19 +3,24 @@ import { onMounted, ref } from 'vue'
 
 import { deleteImage, listImages } from '../api/docker'
 import { apiErrorMessage } from '../api/client'
+import { confirmAction } from '../composables/useConfirm'
 import { formatBytes } from '../utils/format'
 import AppIcon from '../components/AppIcon.vue'
+import AppSelect from '../components/AppSelect.vue'
+
+const PAGE_SIZES = ['10', '20', '50']
 
 const images = ref([])
 const page = ref(1)
 const pages = ref(1)
 const total = ref(0)
+const pageSize = ref(10)
 const error = ref('')
 
 async function fetchImages(targetPage = page.value) {
   error.value = ''
   try {
-    const data = await listImages(targetPage)
+    const data = await listImages(targetPage, pageSize.value)
     images.value = data.results
     page.value = data.page
     pages.value = data.pages
@@ -25,8 +30,19 @@ async function fetchImages(targetPage = page.value) {
   }
 }
 
+function handlePageSizeChange(value) {
+  pageSize.value = Number(value)
+  fetchImages(1)
+}
+
 async function handleDelete(image) {
-  if (!confirm(`Delete image ${image.RepoTags?.[0] ?? image.Id}?`)) return
+  const name = image.RepoTags?.[0] ?? image.Id
+  const ok = await confirmAction({
+    title: 'Delete image',
+    message: `This will permanently remove "${name}". This action cannot be undone.`,
+    confirmLabel: 'Delete',
+  })
+  if (!ok) return
   try {
     await deleteImage(image.Id)
     await fetchImages()
@@ -76,9 +92,15 @@ onMounted(fetchImages)
     </div>
 
     <div class="pagination">
-      <button type="button" class="btn btn-secondary btn-sm" :disabled="page <= 1" @click="fetchImages(page - 1)">Previous</button>
-      <span>Page {{ page }} / {{ pages }} · {{ total }} images</span>
-      <button type="button" class="btn btn-secondary btn-sm" :disabled="page >= pages" @click="fetchImages(page + 1)">Next</button>
+      <div class="page-size-control">
+        <span>Rows per page</span>
+        <AppSelect :model-value="String(pageSize)" :options="PAGE_SIZES" @update:model-value="handlePageSizeChange" />
+      </div>
+      <div class="pagination-nav">
+        <button type="button" class="btn btn-secondary btn-sm" :disabled="page <= 1" @click="fetchImages(page - 1)">Previous</button>
+        <span>Page {{ page }} / {{ pages }} · {{ total }} images</span>
+        <button type="button" class="btn btn-secondary btn-sm" :disabled="page >= pages" @click="fetchImages(page + 1)">Next</button>
+      </div>
     </div>
   </div>
 </template>
