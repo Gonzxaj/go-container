@@ -7,6 +7,7 @@ import { confirmAction } from '../composables/useConfirm'
 import { formatBytes } from '../utils/format'
 import AppIcon from '../components/AppIcon.vue'
 import AppSelect from '../components/AppSelect.vue'
+import ViewHeader from '../components/ViewHeader.vue'
 
 const PAGE_SIZES = ['10', '20', '50']
 
@@ -51,18 +52,28 @@ async function handleDelete(image) {
   }
 }
 
+async function handleForceDelete(image) {
+  const name = image.RepoTags?.[0] ?? image.Id
+  const ok = await confirmAction({
+    title: 'Force delete image',
+    message: `This will remove "${name}" even if it's used by stopped containers or other tags. This action cannot be undone.`,
+    confirmLabel: 'Force delete',
+  })
+  if (!ok) return
+  try {
+    await deleteImage(image.Id, { force: true })
+    await fetchImages()
+  } catch (err) {
+    error.value = apiErrorMessage(err)
+  }
+}
+
 onMounted(fetchImages)
 </script>
 
 <template>
+  <ViewHeader eyebrow="Docker" title="Images" />
   <div class="page">
-    <div class="page-header">
-      <div>
-        <span class="eyebrow">Docker</span>
-        <h1>Images</h1>
-      </div>
-    </div>
-
     <p v-if="error" role="alert" class="alert alert-error">{{ error }}</p>
 
     <div class="table-wrap">
@@ -79,9 +90,19 @@ onMounted(fetchImages)
             <td><code>{{ img.RepoTags?.join(', ') || img.Id.slice(0, 19) }}</code></td>
             <td>{{ formatBytes(img.Size) }}</td>
             <td>
-              <button type="button" class="icon-btn danger icon-btn-sm" title="Delete" @click="handleDelete(img)">
-                <AppIcon name="trash" :size="14" />
-              </button>
+              <div class="btn-row">
+                <button type="button" class="icon-btn danger icon-btn-sm" title="Delete" @click="handleDelete(img)">
+                  <AppIcon name="trash" :size="14" />
+                </button>
+                <button
+                  type="button"
+                  class="icon-btn danger icon-btn-sm"
+                  title="Force delete (even if in use)"
+                  @click="handleForceDelete(img)"
+                >
+                  <AppIcon name="zap" :size="14" />
+                </button>
+              </div>
             </td>
           </tr>
           <tr v-if="!images.length">

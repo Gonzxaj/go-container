@@ -18,6 +18,7 @@ import { formatBytes, formatPercent } from '../utils/format'
 import AppIcon from '../components/AppIcon.vue'
 import LogsViewer from '../components/LogsViewer.vue'
 import ShellTerminal from '../components/ShellTerminal.vue'
+import ViewHeader from '../components/ViewHeader.vue'
 
 const STATS_INTERVAL_MS = 2500
 
@@ -156,6 +157,7 @@ onBeforeUnmount(stopStatsPolling)
 </script>
 
 <template>
+  <ViewHeader eyebrow="Container" :title="inspectData?.Name?.replace(/^\//, '') ?? containerId.slice(0, 12)" />
   <div class="page">
     <p class="section-gap">
       <RouterLink to="/containers" class="back-link">
@@ -163,13 +165,6 @@ onBeforeUnmount(stopStatsPolling)
         Back to containers
       </RouterLink>
     </p>
-
-    <div class="page-header">
-      <div>
-        <span class="eyebrow">Container</span>
-        <h1>{{ inspectData?.Name?.replace(/^\//, '') ?? containerId.slice(0, 12) }}</h1>
-      </div>
-    </div>
 
     <p v-if="error" role="alert" class="alert alert-error">{{ error }}</p>
 

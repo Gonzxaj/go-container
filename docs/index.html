@@ -1,0 +1,815 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>go-container: self-hosted Docker dashboard</title>
+<meta name="description" content="A lightweight, self-hosted dashboard for managing Docker containers, images, networks and volumes, with role-based access, live logs, and an interactive in-browser shell." />
+<link rel="icon" type="image/svg+xml" href="assets/logo.svg" />
+<style>
+  :root {
+    --bg: #fafafa;
+    --bg-raised: #ffffff;
+    --bg-sunken: #f1f1f2;
+    --border: #e4e4e7;
+    --text: #18181b;
+    --text-muted: #52525b;
+    --text-faint: #a1a1aa;
+    --accent: #1d6fd6;
+    --accent-strong: #1558ab;
+    --accent-tint: #eaf2fc;
+    --code-bg: #101114;
+    --code-text: #e4e4e7;
+    --code-muted: #71717a;
+    --code-accent: #6cb2ff;
+    --radius: 16px;
+    --radius-pill: 999px;
+    --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+    --shadow: 0 1px 2px rgba(24,24,27,0.04), 0 8px 24px -12px rgba(24,24,27,0.12);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0c0c0e;
+      --bg-raised: #17171a;
+      --bg-sunken: #0f0f11;
+      --border: #27272a;
+      --text: #f4f4f5;
+      --text-muted: #a1a1aa;
+      --text-faint: #6b6b70;
+      --accent: #5b9df9;
+      --accent-strong: #8ab9fb;
+      --accent-tint: #142338;
+      --code-bg: #08090b;
+      --code-text: #e4e4e7;
+      --code-muted: #6b6b70;
+      --code-accent: #5b9df9;
+      --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 12px 32px -12px rgba(0,0,0,0.6);
+    }
+  }
+
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    * { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+  }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    line-height: 1.5;
+  }
+
+  .wrap {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 0 1.5rem;
+  }
+
+  a { color: inherit; }
+
+  code, pre { font-family: var(--font-mono); }
+
+  /* ---------- Nav ---------- */
+  header.site-nav {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background: color-mix(in srgb, var(--bg) 88%, transparent);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--border);
+  }
+  .nav-inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 64px;
+    gap: 1.5rem;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    font-weight: 600;
+    font-size: 0.95rem;
+    letter-spacing: -0.01em;
+    text-decoration: none;
+    flex-shrink: 0;
+  }
+  .brand img { width: 26px; height: 26px; border-radius: 6px; }
+  nav.links {
+    display: flex;
+    align-items: center;
+    gap: 1.75rem;
+    font-size: 0.875rem;
+    color: var(--text-muted);
+  }
+  nav.links a { text-decoration: none; white-space: nowrap; transition: color 0.15s ease; }
+  nav.links a:hover { color: var(--text); }
+  .nav-cta {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-shrink: 0;
+  }
+  @media (max-width: 760px) {
+    nav.links { display: none; }
+  }
+
+  /* ---------- Buttons ---------- */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.6rem 1.15rem;
+    border-radius: var(--radius-pill);
+    font-size: 0.875rem;
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+    border: 1px solid transparent;
+    transition: transform 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+  }
+  .btn:active { transform: scale(0.97); }
+  .btn-primary {
+    background: var(--accent);
+    color: #ffffff;
+  }
+  .btn-primary:hover { background: var(--accent-strong); }
+  .btn-ghost {
+    background: transparent;
+    color: var(--text);
+    border-color: var(--border);
+  }
+  .btn-ghost:hover { border-color: var(--text-faint); }
+
+  /* ---------- Hero ---------- */
+  .hero {
+    padding: 4.5rem 0 5rem;
+  }
+  .hero-grid {
+    display: grid;
+    grid-template-columns: 1.05fr 0.95fr;
+    gap: 3.5rem;
+    align-items: center;
+  }
+  @media (max-width: 860px) {
+    .hero-grid { grid-template-columns: 1fr; gap: 2.5rem; }
+    .hero { padding: 2.5rem 0 3rem; }
+  }
+  .hero h1 {
+    font-size: clamp(2.1rem, 4.2vw, 3.15rem);
+    line-height: 1.08;
+    letter-spacing: -0.03em;
+    margin: 0 0 1.1rem;
+    font-weight: 650;
+  }
+  .hero p.lede {
+    font-size: 1.1rem;
+    color: var(--text-muted);
+    max-width: 46ch;
+    margin: 0 0 1.9rem;
+  }
+  .hero-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: 1.9rem;
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.3rem 0.75rem;
+    border-radius: var(--radius-pill);
+    background: var(--bg-sunken);
+    border: 1px solid var(--border);
+    font-size: 0.78rem;
+    color: var(--text-muted);
+    font-weight: 500;
+  }
+  .hero-actions { display: flex; gap: 0.75rem; flex-wrap: wrap; }
+
+  /* ---------- Terminal card ---------- */
+  .terminal {
+    background: var(--code-bg);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    overflow: hidden;
+    border: 1px solid rgba(255,255,255,0.06);
+  }
+  .terminal-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.7rem 0.9rem;
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+  }
+  .terminal-bar span {
+    width: 10px; height: 10px; border-radius: 50%;
+    background: rgba(255,255,255,0.14);
+  }
+  .terminal-body {
+    padding: 1.25rem 1.4rem 1.4rem;
+    font-family: var(--font-mono);
+    font-size: 0.82rem;
+    line-height: 1.7;
+    color: var(--code-text);
+    overflow-x: auto;
+    white-space: pre;
+  }
+  .terminal-body .prompt { color: var(--code-accent); }
+  .terminal-body .muted { color: var(--code-muted); }
+  .terminal-caption {
+    padding: 0.7rem 1.4rem 1rem;
+    font-size: 0.75rem;
+    color: var(--code-muted);
+    border-top: 1px dashed rgba(255,255,255,0.08);
+  }
+
+  /* ---------- Section shell ---------- */
+  section { padding: 4.5rem 0; }
+  section.tight { padding: 3rem 0; }
+  section + section { border-top: 1px solid var(--border); }
+  .section-head { margin-bottom: 2.5rem; max-width: 60ch; }
+  .section-head h2 {
+    font-size: clamp(1.6rem, 2.6vw, 2.1rem);
+    letter-spacing: -0.02em;
+    margin: 0 0 0.6rem;
+    font-weight: 640;
+  }
+  .section-head p {
+    color: var(--text-muted);
+    margin: 0;
+    font-size: 1rem;
+  }
+
+  .reveal {
+    opacity: 0;
+    transform: translateY(14px);
+    transition: opacity 0.6s cubic-bezier(0.16,1,0.3,1), transform 0.6s cubic-bezier(0.16,1,0.3,1);
+  }
+  .reveal.in { opacity: 1; transform: translateY(0); }
+  @media (prefers-reduced-motion: reduce) {
+    .reveal { opacity: 1; transform: none; }
+  }
+
+  /* ---------- Features bento ---------- */
+  .bento {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    grid-auto-rows: minmax(150px, auto);
+    gap: 1rem;
+  }
+  .bento .card {
+    border-radius: var(--radius);
+    padding: 1.6rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+    justify-content: flex-end;
+  }
+  .bento .card.plain {
+    background: var(--bg-raised);
+    border: 1px solid var(--border);
+  }
+  .bento .card.tint {
+    background: linear-gradient(155deg, var(--accent-tint), var(--bg-raised) 70%);
+    border: 1px solid var(--border);
+  }
+  .bento .card.dark {
+    background: var(--code-bg);
+    border: 1px solid rgba(255,255,255,0.06);
+    color: var(--code-text);
+  }
+  .bento .card h3 { margin: 0; font-size: 1.05rem; letter-spacing: -0.01em; }
+  .bento .card p { margin: 0; font-size: 0.9rem; color: var(--text-muted); line-height: 1.55; }
+  .bento .card.dark p { color: var(--code-muted); }
+  .bento .card .icon {
+    width: 34px; height: 34px;
+    display: flex; align-items: center; justify-content: center;
+    border-radius: 10px;
+    background: var(--bg-sunken);
+    color: var(--accent);
+  }
+  .bento .card.dark .icon { background: rgba(255,255,255,0.06); color: var(--code-accent); }
+  .bento .card.tint .icon { background: rgba(255,255,255,0.5); }
+  @media (prefers-color-scheme: dark) {
+    .bento .card.tint .icon { background: rgba(255,255,255,0.06); }
+  }
+  .bento .span-2 { grid-column: span 2; }
+  .bento .span-4 { grid-column: span 4; }
+  .bento .row-2 { grid-row: span 2; }
+  @media (max-width: 860px) {
+    .bento { grid-template-columns: repeat(2, 1fr); }
+    .bento .span-2 { grid-column: span 2; }
+  }
+  @media (max-width: 560px) {
+    .bento { grid-template-columns: 1fr; }
+    .bento .span-2, .bento .span-4 { grid-column: span 1; }
+    .bento .row-2 { grid-row: span 1; }
+  }
+
+  /* ---------- Stack rows ---------- */
+  .stack-row {
+    display: grid;
+    grid-template-columns: 140px 1fr;
+    gap: 1.5rem;
+    padding: 1.25rem 0;
+    border-top: 1px solid var(--border);
+  }
+  .stack-row:last-child { border-bottom: 1px solid var(--border); }
+  .stack-row .label {
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--text-faint);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    padding-top: 0.3rem;
+  }
+  .tag-row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+  .tag {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.35rem 0.85rem;
+    border-radius: var(--radius-pill);
+    background: var(--bg-sunken);
+    border: 1px solid var(--border);
+    font-size: 0.85rem;
+  }
+  @media (max-width: 640px) {
+    .stack-row { grid-template-columns: 1fr; gap: 0.5rem; }
+  }
+
+  /* ---------- Two column with visual ---------- */
+  .split {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 3rem;
+    align-items: start;
+  }
+  @media (max-width: 860px) {
+    .split { grid-template-columns: 1fr; gap: 2rem; }
+  }
+  .checklist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.9rem; }
+  .checklist li { display: flex; gap: 0.7rem; align-items: flex-start; font-size: 0.95rem; color: var(--text-muted); }
+  .checklist li svg { flex-shrink: 0; margin-top: 2px; color: var(--accent); }
+
+  table.services {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9rem;
+  }
+  table.services th {
+    text-align: left;
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-faint);
+    padding-bottom: 0.6rem;
+    font-weight: 600;
+  }
+  table.services td { padding: 0.75rem 0.5rem 0.75rem 0; }
+  table.services tr:nth-child(even) td { background: var(--bg-sunken); }
+  table.services td:first-child { border-radius: 8px 0 0 8px; padding-left: 0.6rem; }
+  table.services td:last-child { border-radius: 0 8px 8px 0; }
+  table.services code { font-size: 0.85rem; color: var(--accent); }
+
+  /* ---------- Roles ---------- */
+  .roles-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1rem;
+  }
+  @media (max-width: 760px) { .roles-grid { grid-template-columns: 1fr; } }
+  .role-card {
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1.5rem;
+    background: var(--bg-raised);
+  }
+  .role-card .role-name {
+    font-family: var(--font-mono);
+    font-size: 0.85rem;
+    color: var(--accent);
+    margin-bottom: 0.6rem;
+    display: inline-block;
+  }
+  .role-card p { margin: 0; font-size: 0.9rem; color: var(--text-muted); line-height: 1.55; }
+
+  /* ---------- File tree ---------- */
+  .filetree {
+    background: var(--code-bg);
+    color: var(--code-text);
+    border-radius: var(--radius);
+    padding: 1.5rem 1.75rem;
+    font-family: var(--font-mono);
+    font-size: 0.82rem;
+    line-height: 1.75;
+    overflow-x: auto;
+    white-space: pre;
+  }
+  .filetree .c { color: var(--code-muted); }
+
+  /* ---------- Env table ---------- */
+  table.env { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+  table.env th {
+    text-align: left;
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-faint);
+    padding: 0 0.9rem 0.7rem 0.9rem;
+    font-weight: 600;
+  }
+  table.env td { padding: 0.7rem 0.9rem; vertical-align: top; }
+  table.env tr:nth-child(even) { background: var(--bg-sunken); }
+  table.env code { color: var(--accent); font-size: 0.83rem; }
+  table.env tr td:first-child { white-space: nowrap; }
+
+  /* ---------- CTA band ---------- */
+  .cta-band {
+    border-radius: var(--radius);
+    padding: 3rem;
+    background: var(--code-bg);
+    color: var(--code-text);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 2rem;
+    flex-wrap: wrap;
+  }
+  .cta-band h2 { margin: 0 0 0.4rem; font-size: 1.5rem; letter-spacing: -0.02em; }
+  .cta-band p { margin: 0; color: var(--code-muted); font-size: 0.95rem; }
+
+  /* ---------- Footer ---------- */
+  footer {
+    border-top: 1px solid var(--border);
+    padding: 2.5rem 0;
+  }
+  .footer-inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 1rem;
+    font-size: 0.85rem;
+    color: var(--text-faint);
+  }
+  .footer-inner a { text-decoration: none; color: var(--text-muted); }
+  .footer-inner a:hover { color: var(--text); }
+</style>
+</head>
+<body>
+
+<header class="site-nav">
+  <div class="wrap nav-inner">
+    <a class="brand" href="#top">
+      <img src="assets/logo.svg" alt="" />
+      go-container
+    </a>
+    <nav class="links">
+      <a href="#features">Features</a>
+      <a href="#stack">Stack</a>
+      <a href="#getting-started">Setup</a>
+      <a href="#roles">Roles</a>
+      <a href="#api">API</a>
+    </nav>
+    <div class="nav-cta">
+      <a class="btn btn-ghost" href="https://github.com/Gonzxaj/go-portainer" target="_blank" rel="noopener">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.09 3.29 9.4 7.86 10.93.57.1.78-.25.78-.55v-1.94c-3.2.7-3.87-1.54-3.87-1.54-.53-1.34-1.29-1.7-1.29-1.7-1.05-.72.08-.71.08-.71 1.17.08 1.78 1.2 1.78 1.2 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11 11 0 0 1 5.79 0c2.2-1.49 3.17-1.18 3.17-1.18.64 1.59.24 2.76.12 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.7 5.39-5.27 5.67.42.36.78 1.07.78 2.15v3.19c0 .3.21.66.79.55C20.21 21.39 23.5 17.08 23.5 12c0-6.35-5.15-11.5-11.5-11.5Z"/></svg>
+        GitHub
+      </a>
+    </div>
+  </div>
+</header>
+
+<main id="top">
+
+  <!-- ============ HERO ============ -->
+  <section class="hero">
+    <div class="wrap hero-grid">
+      <div>
+        <h1>Manage your Docker host from the browser.</h1>
+        <p class="lede">A self-hosted dashboard for containers, images, networks and volumes, with role-based access, live logs, and an in-browser shell.</p>
+        <div class="hero-badges">
+          <span class="pill">Go 1.26</span>
+          <span class="pill">Vue 3.5</span>
+          <span class="pill">PostgreSQL 16</span>
+          <span class="pill">Docker Engine API</span>
+        </div>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="https://github.com/Gonzxaj/go-portainer" target="_blank" rel="noopener">View on GitHub</a>
+          <a class="btn btn-ghost" href="#getting-started">See setup steps</a>
+        </div>
+      </div>
+      <div class="terminal reveal">
+        <div class="terminal-bar"><span></span><span></span><span></span></div>
+        <div class="terminal-body"><span class="prompt">$</span> git clone git@github.com:Gonzxaj/go-portainer.git
+<span class="prompt">$</span> cd go-portainer
+<span class="prompt">$</span> docker-compose up --build
+
+<span class="muted">app_1  | no administrator account found</span>
+<span class="muted">app_1  | created one:</span>
+app_1  | username: admin
+app_1  | password: 9f3ac71de8b4</div>
+        <div class="terminal-caption">Example output. Your generated password will be different, printed once to the app container's logs.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ FEATURES ============ -->
+  <section id="features">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <h2>What it does</h2>
+        <p>Everything you'd reach for <code>docker</code> on the CLI for, in a UI you can hand to your team.</p>
+      </div>
+      <div class="bento reveal">
+        <div class="card tint span-2 row-2">
+          <div class="icon">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="1.5"/><path d="M3 7l2.5-4h13L21 7"/><path d="M9 12h6"/></svg>
+          </div>
+          <h3>Containers</h3>
+          <p>List, inspect, start, stop, restart and delete. Live CPU, memory, network and block I/O stats. Live-streamed logs and an interactive shell straight from the browser over WebSocket.</p>
+        </div>
+        <div class="card plain">
+          <div class="icon">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="12" height="12" rx="1.5"/><path d="M8 8h12v12H8z"/></svg>
+          </div>
+          <h3>Images</h3>
+          <p>List and delete images from the host.</p>
+        </div>
+        <div class="card plain">
+          <div class="icon">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="12" cy="18" r="2.5"/><path d="M8 7.3 10.5 16M16 7.3 13.5 16"/></svg>
+          </div>
+          <h3>Networks</h3>
+          <p>List, create and delete Docker networks.</p>
+        </div>
+        <div class="card dark">
+          <div class="icon">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.66 3.13 3 7 3s7-1.34 7-3V6"/><path d="M5 12c0 1.66 3.13 3 7 3s7-1.34 7-3"/></svg>
+          </div>
+          <h3>Volumes</h3>
+          <p>List, create and delete persistent volumes.</p>
+        </div>
+        <div class="card plain">
+          <div class="icon">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><path d="M2 20c0-3.3 3.1-6 7-6s7 2.7 7 6"/><circle cx="18" cy="9" r="2.3"/><path d="M16.5 20c0-2.5 1.7-4.5 4.5-5"/></svg>
+          </div>
+          <h3>Users &amp; roles</h3>
+          <p>JWT auth with three roles. Admins manage every account, everyone manages their own.</p>
+        </div>
+        <div class="card plain">
+          <div class="icon">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.5-3 7.7-7 9-4-1.3-7-4.5-7-9V6l7-3z"/><path d="M9.5 12l1.8 1.8L15 10"/></svg>
+          </div>
+          <h3>Auto-provisioned admin</h3>
+          <p>On first boot, if no administrator exists yet, one is generated and its credentials are printed to the backend logs.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ STACK ============ -->
+  <section id="stack">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <h2>Tech stack</h2>
+        <p>No exotic dependencies. Everything here is boring on purpose.</p>
+      </div>
+      <div class="reveal">
+        <div class="stack-row">
+          <div class="label">Backend</div>
+          <div class="tag-row">
+            <span class="tag">Go</span>
+            <span class="tag">Gin</span>
+            <span class="tag">GORM</span>
+            <span class="tag">PostgreSQL</span>
+            <span class="tag">JWT auth</span>
+            <span class="tag">gorilla/websocket</span>
+          </div>
+        </div>
+        <div class="stack-row">
+          <div class="label">Frontend</div>
+          <div class="tag-row">
+            <span class="tag">Vue 3</span>
+            <span class="tag">Vite</span>
+            <span class="tag">Pinia</span>
+            <span class="tag">Vue Router</span>
+            <span class="tag">Headless UI</span>
+            <span class="tag">xterm.js</span>
+          </div>
+        </div>
+        <div class="stack-row">
+          <div class="label">Infra</div>
+          <div class="tag-row">
+            <span class="tag">Docker &amp; Compose</span>
+            <span class="tag">Host Docker socket</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ GETTING STARTED ============ -->
+  <section id="getting-started">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <h2>Getting started</h2>
+        <p>Requires Docker and Docker Compose. That's the only prerequisite.</p>
+      </div>
+
+      <div class="split reveal">
+        <div class="terminal">
+          <div class="terminal-bar"><span></span><span></span><span></span></div>
+          <div class="terminal-body"><span class="prompt">$</span> git clone git@github.com:Gonzxaj/go-portainer.git
+<span class="prompt">$</span> cd go-portainer
+<span class="prompt">$</span> docker-compose up --build</div>
+        </div>
+        <div>
+          <table class="services">
+            <thead>
+              <tr><th>Service</th><th>URL</th><th>Description</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><code>front</code></td><td>localhost:5173</td><td>Vue dev server, hot reload</td></tr>
+              <tr><td><code>app</code></td><td>localhost:9000</td><td>Go API server</td></tr>
+              <tr><td><code>db</code></td><td>localhost:5433</td><td>PostgreSQL</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div style="height: 3rem"></div>
+
+      <div class="split reveal">
+        <div>
+          <h3 style="margin: 0 0 0.75rem; font-size: 1.15rem;">First login</h3>
+          <p style="color: var(--text-muted); font-size: 0.95rem; line-height: 1.6; margin: 0 0 1rem;">On first boot the backend checks whether an administrator account already exists. If not, it creates one and prints the generated credentials to its console output.</p>
+          <ul class="checklist">
+            <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l4 4 10-10"/></svg> Read the credentials from the app container logs</li>
+            <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l4 4 10-10"/></svg> Log in at localhost:5173</li>
+            <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l4 4 10-10"/></svg> Create additional users from the Users page</li>
+          </ul>
+        </div>
+        <div class="terminal">
+          <div class="terminal-bar"><span></span><span></span><span></span></div>
+          <div class="terminal-body"><span class="prompt">$</span> docker-compose logs app | grep -A2 "created one"</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ ROLES ============ -->
+  <section id="roles">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <h2>Roles</h2>
+        <p>Three roles, JWT-backed, checked on every request.</p>
+      </div>
+      <div class="roles-grid reveal">
+        <div class="role-card">
+          <span class="role-name">viewer</span>
+          <p>Default role for self-registered accounts. Can manage their own profile.</p>
+        </div>
+        <div class="role-card">
+          <span class="role-name">editor</span>
+          <p>Same access as viewer today, reserved for future write-scoped permissions.</p>
+        </div>
+        <div class="role-card">
+          <span class="role-name">administrator</span>
+          <p>Full access: user management and every Docker resource, containers, images, networks and volumes.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ PROJECT STRUCTURE ============ -->
+  <section id="structure">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <h2>Project structure</h2>
+        <p>A conventional split between a Go backend and a Vue frontend.</p>
+      </div>
+      <div class="filetree reveal">go-container/
+├── app/                  <span class="c"># Go backend</span>
+│   ├── api/              <span class="c"># HTTP handlers &amp; route registration</span>
+│   ├── auth/             <span class="c"># JWT issuing &amp; middleware</span>
+│   ├── clients/          <span class="c"># Docker Engine API client</span>
+│   ├── database/         <span class="c"># DB connection (GORM)</span>
+│   ├── models/           <span class="c"># User model</span>
+│   ├── ws/               <span class="c"># WebSocket handlers (logs, shell)</span>
+│   └── main.go
+├── front/                <span class="c"># Vue 3 frontend</span>
+│   ├── src/
+│   │   ├── api/          <span class="c"># Axios client + endpoint wrappers</span>
+│   │   ├── components/   <span class="c"># AppNav, LogsViewer, ShellTerminal, ConfirmDialog...</span>
+│   │   ├── composables/  <span class="c"># useTheme, useConfirm, useSidebar</span>
+│   │   ├── stores/       <span class="c"># Pinia auth store</span>
+│   │   └── views/        <span class="c"># Route-level pages</span>
+│   └── Dockerfile
+├── docker-compose.yml
+└── API.md                <span class="c"># Full API reference</span></div>
+    </div>
+  </section>
+
+  <!-- ============ API ============ -->
+  <section id="api" class="tight">
+    <div class="wrap">
+      <div class="cta-band reveal">
+        <div>
+          <h2>Full API reference</h2>
+          <p>Request and response bodies, auth requirements, pagination and error shapes for every endpoint.</p>
+        </div>
+        <a class="btn btn-primary" href="https://github.com/Gonzxaj/go-portainer/blob/main/API.md" target="_blank" rel="noopener">Open API.md</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ LOCAL DEV ============ -->
+  <section id="local-dev">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <h2>Local development, without Docker</h2>
+        <p>Backend hot-reloads with Air. Frontend runs on Vite.</p>
+      </div>
+      <div class="split reveal">
+        <div class="terminal">
+          <div class="terminal-bar"><span></span><span></span><span></span></div>
+          <div class="terminal-body"><span class="muted">backend</span>
+<span class="prompt">$</span> cd app
+<span class="prompt">$</span> air</div>
+        </div>
+        <div class="terminal">
+          <div class="terminal-bar"><span></span><span></span><span></span></div>
+          <div class="terminal-body"><span class="muted">frontend</span>
+<span class="prompt">$</span> cd front
+<span class="prompt">$</span> npm install
+<span class="prompt">$</span> npm run dev</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ ENV VARS ============ -->
+  <section id="env">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <h2>Environment variables</h2>
+        <p>All optional. Sensible defaults for local development, override for production.</p>
+      </div>
+      <div class="reveal" style="overflow-x: auto;">
+        <table class="env">
+          <thead>
+            <tr><th>Variable</th><th>Default</th><th>Description</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>SECRET_KEY</code></td><td><code>default_secret_key</code></td><td>JWT signing secret. Change this in production.</td></tr>
+            <tr><td><code>DB_HOST</code></td><td><code>localhost</code></td><td>PostgreSQL host</td></tr>
+            <tr><td><code>DB_PORT</code></td><td><code>5432</code></td><td>PostgreSQL port</td></tr>
+            <tr><td><code>DB_USER</code></td><td><code>postgres</code></td><td>PostgreSQL user</td></tr>
+            <tr><td><code>DB_PASSWORD</code></td><td><code>postgres</code></td><td>PostgreSQL password</td></tr>
+            <tr><td><code>DB_NAME</code></td><td><code>go_container</code></td><td>PostgreSQL database name</td></tr>
+            <tr><td><code>DOCKER_SOCKET_PATH</code></td><td><code>/var/run/docker.sock</code></td><td>Path to the Docker Engine socket</td></tr>
+            <tr><td><code>CORS_ALLOWED_ORIGIN</code></td><td><code>http://localhost:5173</code></td><td>Allowed CORS origin for the API</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <div class="wrap footer-inner">
+    <span>go-container, self-hosted under your own Docker socket.</span>
+    <a href="#top">Back to top</a>
+  </div>
+</footer>
+
+<script>
+  if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    var observer = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('in');
+          observer.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.15 });
+    document.querySelectorAll('.reveal').forEach(function (el) { observer.observe(el); });
+  } else {
+    document.querySelectorAll('.reveal').forEach(function (el) { el.classList.add('in'); });
+  }
+</script>
+
+</body>
+</html>

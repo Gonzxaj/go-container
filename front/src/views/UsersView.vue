@@ -9,6 +9,7 @@ import { useAuthStore } from '../stores/auth'
 import { roleBadgeClass } from '../utils/badge'
 import AppIcon from '../components/AppIcon.vue'
 import AppSelect from '../components/AppSelect.vue'
+import ViewHeader from '../components/ViewHeader.vue'
 
 const ROLES = ['viewer', 'editor', 'administrator']
 const PAGE_SIZES = ['10', '20', '50']
@@ -138,18 +139,15 @@ onMounted(fetchUsers)
 </script>
 
 <template>
-  <div class="page">
-    <div class="page-header">
-      <div>
-        <span class="eyebrow">Access control</span>
-        <h1>Users</h1>
-      </div>
+  <ViewHeader eyebrow="Access control" title="Users">
+    <template #actions>
       <button v-if="auth.isAdministrator" type="button" class="btn btn-primary" @click="createOpen = true">
         <AppIcon name="plus" :size="15" />
         New user
       </button>
-    </div>
-
+    </template>
+  </ViewHeader>
+  <div class="page">
     <p v-if="error" role="alert" class="alert alert-error">{{ error }}</p>
 
     <TransitionRoot appear :show="createOpen" as="template">

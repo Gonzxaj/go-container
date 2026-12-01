@@ -5,9 +5,12 @@ import { useRouter } from 'vue-router'
 import { register } from '../api/auth'
 import { apiErrorMessage } from '../api/client'
 import { useAuthStore } from '../stores/auth'
+import { useTheme } from '../composables/useTheme'
+import AppIcon from '../components/AppIcon.vue'
 
 const auth = useAuthStore()
 const router = useRouter()
+const { theme, toggleTheme } = useTheme()
 
 const username = ref('')
 const email = ref('')
@@ -36,6 +39,14 @@ async function handleSubmit() {
 
 <template>
   <div class="auth-shell">
+    <button
+      type="button"
+      class="icon-btn-outline theme-toggle-floating"
+      :title="theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'"
+      @click="toggleTheme"
+    >
+      <AppIcon :name="theme === 'dark' ? 'sun' : 'moon'" :size="16" />
+    </button>
     <form class="auth-card" @submit.prevent="handleSubmit">
       <span class="eyebrow">System access</span>
       <h1>Register</h1>

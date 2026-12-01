@@ -13,10 +13,20 @@ const STATE_BADGES = {
   created: 'badge-gray',
 }
 
+const STACK_STATUS_BADGES = {
+  running: 'badge-green',
+  stopped: 'badge-gray',
+  error: 'badge-red',
+}
+
 export function roleBadgeClass(role) {
   return ROLE_BADGES[role] ?? 'badge-gray'
 }
 
 export function stateBadgeClass(state) {
   return STATE_BADGES[state?.toLowerCase()] ?? 'badge-gray'
+}
+
+export function stackStatusBadgeClass(status) {
+  return STACK_STATUS_BADGES[status] ?? 'badge-gray'
 }

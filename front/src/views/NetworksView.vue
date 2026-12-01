@@ -7,6 +7,7 @@ import { apiErrorMessage } from '../api/client'
 import { confirmAction } from '../composables/useConfirm'
 import AppIcon from '../components/AppIcon.vue'
 import AppSelect from '../components/AppSelect.vue'
+import ViewHeader from '../components/ViewHeader.vue'
 
 const PAGE_SIZES = ['10', '20', '50']
 
@@ -66,22 +67,34 @@ async function handleDelete(network) {
   }
 }
 
+async function handleForceDelete(network) {
+  const ok = await confirmAction({
+    title: 'Force delete network',
+    message: `This will disconnect every container attached to "${network.Name}" and remove it. This action cannot be undone.`,
+    confirmLabel: 'Force delete',
+  })
+  if (!ok) return
+  try {
+    await deleteNetwork(network.Id, { force: true })
+    await fetchNetworks()
+  } catch (err) {
+    error.value = apiErrorMessage(err)
+  }
+}
+
 onMounted(fetchNetworks)
 </script>
 
 <template>
-  <div class="page">
-    <div class="page-header">
-      <div>
-        <span class="eyebrow">Docker</span>
-        <h1>Networks</h1>
-      </div>
+  <ViewHeader eyebrow="Docker" title="Networks">
+    <template #actions>
       <button type="button" class="btn btn-primary" @click="createOpen = true">
         <AppIcon name="plus" :size="15" />
         New network
       </button>
-    </div>
-
+    </template>
+  </ViewHeader>
+  <div class="page">
     <p v-if="error" role="alert" class="alert alert-error">{{ error }}</p>
 
     <TransitionRoot appear :show="createOpen" as="template">
@@ -146,9 +159,19 @@ onMounted(fetchNetworks)
             <td><code>{{ net.Driver }}</code></td>
             <td>{{ net.Scope }}</td>
             <td>
-              <button type="button" class="icon-btn danger icon-btn-sm" title="Delete" @click="handleDelete(net)">
-                <AppIcon name="trash" :size="14" />
-              </button>
+              <div class="btn-row">
+                <button type="button" class="icon-btn danger icon-btn-sm" title="Delete" @click="handleDelete(net)">
+                  <AppIcon name="trash" :size="14" />
+                </button>
+                <button
+                  type="button"
+                  class="icon-btn danger icon-btn-sm"
+                  title="Force delete (disconnects attached containers)"
+                  @click="handleForceDelete(net)"
+                >
+                  <AppIcon name="zap" :size="14" />
+                </button>
+              </div>
             </td>
           </tr>
           <tr v-if="!networks.length">

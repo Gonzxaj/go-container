@@ -7,6 +7,7 @@ import { apiErrorMessage } from '../api/client'
 import { confirmAction } from '../composables/useConfirm'
 import AppIcon from '../components/AppIcon.vue'
 import AppSelect from '../components/AppSelect.vue'
+import ViewHeader from '../components/ViewHeader.vue'
 
 const PAGE_SIZES = ['10', '20', '50']
 
@@ -66,22 +67,34 @@ async function handleDelete(volume) {
   }
 }
 
+async function handleForceDelete(volume) {
+  const ok = await confirmAction({
+    title: 'Force delete volume',
+    message: `This will remove "${volume.Name}" even if it's in use. This action cannot be undone.`,
+    confirmLabel: 'Force delete',
+  })
+  if (!ok) return
+  try {
+    await deleteVolume(volume.Name, { force: true })
+    await fetchVolumes()
+  } catch (err) {
+    error.value = apiErrorMessage(err)
+  }
+}
+
 onMounted(fetchVolumes)
 </script>
 
 <template>
-  <div class="page">
-    <div class="page-header">
-      <div>
-        <span class="eyebrow">Docker</span>
-        <h1>Volumes</h1>
-      </div>
+  <ViewHeader eyebrow="Docker" title="Volumes">
+    <template #actions>
       <button type="button" class="btn btn-primary" @click="createOpen = true">
         <AppIcon name="plus" :size="15" />
         New volume
       </button>
-    </div>
-
+    </template>
+  </ViewHeader>
+  <div class="page">
     <p v-if="error" role="alert" class="alert alert-error">{{ error }}</p>
 
     <TransitionRoot appear :show="createOpen" as="template">
@@ -130,33 +143,34 @@ onMounted(fetchVolumes)
       </Dialog>
     </TransitionRoot>
 
-    <div class="table-wrap">
-      <table>
-        <thead>
-          <tr>
-            <th>Name</th>
-            <th>Driver</th>
-            <th>Mountpoint</th>
-            <th>Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="vol in volumes" :key="vol.Name">
-            <td>{{ vol.Name }}</td>
-            <td><code>{{ vol.Driver }}</code></td>
-            <td><code>{{ vol.Mountpoint }}</code></td>
-            <td>
-              <button type="button" class="icon-btn danger icon-btn-sm" title="Delete" @click="handleDelete(vol)">
-                <AppIcon name="trash" :size="14" />
-              </button>
-            </td>
-          </tr>
-          <tr v-if="!volumes.length">
-            <td colspan="4" class="table-empty">No volumes found.</td>
-          </tr>
-        </tbody>
-      </table>
+    <div class="card-grid volume-grid">
+      <article v-for="vol in volumes" :key="vol.Name" class="container-card">
+        <div class="container-card-head">
+          <h2 class="container-card-name volume-name">{{ vol.Name }}</h2>
+          <div class="btn-row">
+            <button type="button" class="icon-btn danger icon-btn-sm" title="Delete" @click="handleDelete(vol)">
+              <AppIcon name="trash" :size="14" />
+            </button>
+            <button
+              type="button"
+              class="icon-btn danger icon-btn-sm"
+              title="Force delete (even if in use)"
+              @click="handleForceDelete(vol)"
+            >
+              <AppIcon name="zap" :size="14" />
+            </button>
+          </div>
+        </div>
+
+        <code class="volume-mountpoint">{{ vol.Mountpoint }}</code>
+
+        <div class="volume-meta">
+          <span>Driver <strong>{{ vol.Driver }}</strong></span>
+        </div>
+      </article>
     </div>
+
+    <p v-if="!volumes.length" class="table-empty">No volumes found.</p>
 
     <div class="pagination">
       <div class="page-size-control">

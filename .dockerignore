@@ -1,7 +1,6 @@
-node_modules
-dist
-dist-ssr
+**/node_modules
+**/dist
+**/dist-ssr
 *.log
-front
-tmp
+**/tmp
 .git

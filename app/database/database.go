@@ -23,7 +23,7 @@ func Connect() {
 		panic("failed to connect to database: " + err.Error())
 	}
 
-	if err := db.AutoMigrate(&models.User{}); err != nil {
+	if err := db.AutoMigrate(&models.User{}, &models.Log{}, &models.Stack{}); err != nil {
 		panic("failed to migrate database: " + err.Error())
 	}
 

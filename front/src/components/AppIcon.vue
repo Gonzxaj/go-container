@@ -145,6 +145,21 @@ defineProps({
       <path d="M4 6h16M4 12h16M4 18h16" />
     </template>
 
+    <template v-else-if="name === 'zap'">
+      <path d="M13 2L4 14h6l-1 8 9-12h-6z" />
+    </template>
+
+    <template v-else-if="name === 'download'">
+      <path d="M12 3v12" />
+      <path d="M7 10l5 5 5-5" />
+      <path d="M4 20h16" />
+    </template>
+
+    <template v-else-if="name === 'layers'">
+      <path d="M12 3l9 5-9 5-9-5z" />
+      <path d="M3 13l9 5 9-5" />
+    </template>
+
     <template v-else-if="name === 'book'">
       <path d="M4 5.5C4 4.7 4.7 4 5.5 4H12v16H5.5A1.5 1.5 0 014 18.5v-13z" />
       <path d="M20 5.5c0-.8-.7-1.5-1.5-1.5H12v16h6.5a1.5 1.5 0 001.5-1.5v-13z" />

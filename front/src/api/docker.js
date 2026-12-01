@@ -11,8 +11,8 @@ function inspect(resource, id) {
   return apiClient.get(`/docker/${resource}/${id}`).then((res) => res.data)
 }
 
-function remove(resource, id) {
-  return apiClient.delete(`/docker/${resource}/${id}`)
+function remove(resource, id, { force = false } = {}) {
+  return apiClient.delete(`/docker/${resource}/${id}`, { params: force ? { force: true } : {} })
 }
 
 // Containers
@@ -27,7 +27,7 @@ export const stopContainer = (id) => apiClient.post(`/docker/containers/${id}/st
 export const restartContainer = (id) => apiClient.post(`/docker/containers/${id}/restart`)
 export const updateContainer = (id, data) =>
   apiClient.post(`/docker/containers/${id}/update`, data).then((res) => res.data)
-export const deleteContainer = (id) => remove('containers', id)
+export const deleteContainer = (id, opts) => remove('containers', id, opts)
 
 export function containerShellUrl(id, cmd = '/bin/sh') {
   const auth = useAuthStore()
@@ -57,18 +57,18 @@ export function resizeExec(execId, cols, rows) {
 // Images
 export const listImages = (page, pageSize) => list('images', page, pageSize)
 export const inspectImage = (id) => inspect('images', id)
-export const deleteImage = (id) => remove('images', id)
+export const deleteImage = (id, opts) => remove('images', id, opts)
 
 // Networks
 export const listNetworks = (page, pageSize) => list('networks', page, pageSize)
 export const inspectNetwork = (id) => inspect('networks', id)
 export const createNetwork = (data) =>
   apiClient.post('/docker/networks', data).then((res) => res.data)
-export const deleteNetwork = (id) => remove('networks', id)
+export const deleteNetwork = (id, opts) => remove('networks', id, opts)
 
 // Volumes
 export const listVolumes = (page, pageSize) => list('volumes', page, pageSize)
 export const inspectVolume = (id) => inspect('volumes', id)
 export const createVolume = (data) =>
   apiClient.post('/docker/volumes', data).then((res) => res.data)
-export const deleteVolume = (id) => remove('volumes', id)
+export const deleteVolume = (id, opts) => remove('volumes', id, opts)

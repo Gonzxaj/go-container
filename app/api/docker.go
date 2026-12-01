@@ -2,6 +2,7 @@ package api
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -39,7 +40,7 @@ func registerDockerRoutes(router *gin.Engine) {
 	group.GET("/networks", dockerListHandler(http.MethodGet, "/networks", ""))
 	group.GET("/networks/:id", dockerProxyParam(http.MethodGet, "/networks/%s"))
 	group.POST("/networks", dockerProxy(http.MethodPost, "/networks/create"))
-	group.DELETE("/networks/:id", dockerProxyParam(http.MethodDelete, "/networks/%s"))
+	group.DELETE("/networks/:id", networkDeleteHandler)
 
 	group.GET("/volumes", dockerListHandler(http.MethodGet, "/volumes", "Volumes"))
 	group.GET("/volumes/:id", dockerProxyParam(http.MethodGet, "/volumes/%s"))
@@ -110,42 +111,62 @@ func dockerListHandler(method, path, unwrapKey string) gin.HandlerFunc {
 // stdout/stderr on disk even after the container stops.
 func dockerLogsHandler(c *gin.Context) {
 	containerID := c.Param("id")
+	tail := c.DefaultQuery("tail", "100")
+	timestamps := c.DefaultQuery("timestamps", "false") == "true"
 
-	tty, err := clients.DockerContainerIsTty(c.Request.Context(), containerID)
+	body, status, err := clients.FetchContainerLogs(c.Request.Context(), containerID, tail, timestamps)
 	if err != nil {
 		c.JSON(http.StatusBadGateway, gin.H{"error": "failed to reach docker daemon"})
 		return
 	}
+	if status != http.StatusOK {
+		c.Data(status, "application/json", body)
+		return
+	}
 
-	tail := c.DefaultQuery("tail", "100")
-	timestamps := c.DefaultQuery("timestamps", "false")
-	path := "/containers/" + containerID + "/logs?follow=false&stdout=true&stderr=true&tail=" + tail + "&timestamps=" + timestamps
+	c.Data(http.StatusOK, "text/plain; charset=utf-8", body)
+}
 
-	resp, err := clients.DockerDo(c.Request.Context(), http.MethodGet, path, nil)
+// networkDeleteHandler removes a network. Docker's network delete API has no
+// "force" option of its own (unlike containers/images/volumes, which accept
+// ?force=true directly and are handled by the plain proxy above) — the only
+// way to force it is to disconnect every attached container first.
+func networkDeleteHandler(c *gin.Context) {
+	id := c.Param("id")
+
+	if c.Query("force") == "true" {
+		forceDisconnectNetwork(c.Request.Context(), id)
+	}
+
+	proxyToDocker(c, http.MethodDelete, "/networks/"+id)
+}
+
+// forceDisconnectNetwork best-effort disconnects every container attached to
+// a network so a subsequent delete succeeds even if something's still using
+// it. Failures here are swallowed — the delete call that follows reports the
+// real outcome.
+func forceDisconnectNetwork(ctx context.Context, networkID string) {
+	resp, err := clients.DockerDo(ctx, http.MethodGet, "/networks/"+networkID, nil)
 	if err != nil {
-		c.JSON(http.StatusBadGateway, gin.H{"error": "failed to reach docker daemon"})
 		return
 	}
 	defer resp.Body.Close()
 
-	body, err := io.ReadAll(resp.Body)
-	if err != nil {
-		c.JSON(http.StatusBadGateway, gin.H{"error": "failed to read docker response"})
-		return
+	var info struct {
+		Containers map[string]json.RawMessage `json:"Containers"`
 	}
-	if resp.StatusCode != http.StatusOK {
-		c.Data(resp.StatusCode, resp.Header.Get("Content-Type"), body)
+	if err := json.NewDecoder(resp.Body).Decode(&info); err != nil {
 		return
 	}
 
-	if !tty {
-		if body, err = clients.DemuxLogs(bytes.NewReader(body)); err != nil {
-			c.JSON(http.StatusBadGateway, gin.H{"error": "failed to parse docker logs"})
-			return
+	for containerID := range info.Containers {
+		body, _ := json.Marshal(gin.H{"Container": containerID, "Force": true})
+		disconnectResp, err := clients.DockerDo(ctx, http.MethodPost, "/networks/"+networkID+"/disconnect", bytes.NewReader(body))
+		if err != nil {
+			continue
 		}
+		disconnectResp.Body.Close()
 	}
-
-	c.Data(http.StatusOK, "text/plain; charset=utf-8", body)
 }
 
 func withQuery(path string, c *gin.Context) string {
